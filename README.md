@@ -45,6 +45,9 @@ scripts/run.sh /path/to/Disney-Pixar\ Ratatouille\ \(USA\).iso
 
 # or open the graphical launcher (PLAY, ISO picker, resolution/window/HUD/fullscreen settings)
 scripts/launcher.sh
+
+# optional: create a "Play Ratatouille" desktop shortcut (disc icon included)
+python3 scripts/desktop.py
 ```
 
 | Script | What it does |
