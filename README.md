@@ -61,6 +61,7 @@ Game pad (PSP):
 | Select | `BackSpace` |
 | L / R | `Q` / `E` |
 | Mute / volume down / up | `M` / `[` / `]` |
+| Pause / resume | `P` (also auto-pauses on focus loss; `--background-play` disables) |
 | Quit | `Escape` |
 
 Host features:
@@ -72,7 +73,7 @@ Host features:
 | `F11` or `Alt+Enter` | Toggle fullscreen |
 | — | Window is resizable; the picture keeps its aspect ratio with black bars |
 
-Extra host flags: `--scale N`, `--window WxH`, `--fullscreen`, `--no-hud`, `--no-audio`, `--volume 0..100`, `--no-gamepad`, `--headless`, `--route` / `--input FILE` (scripted input for tests; text format `FIELD BUTTONS [LEN [LX LY]]`), `--record-input FILE`, `--shots` (PNG snapshots).
+Extra host flags: `--scale N`, `--window WxH`, `--fullscreen`, `--no-hud`, `--no-audio`, `--volume 0..100`, `--no-gamepad`, `--background-play`, `--headless`, `--route` / `--input FILE` (scripted input for tests; text format `FIELD BUTTONS [LEN [LX LY]]`), `--record-input FILE`, `--fast-until FIELD`, `--shots` (PNG snapshots).
 
 ## Source layout
 
@@ -91,6 +92,10 @@ host/audio.c/.h    ALSA playback thread; captures guest sceAudio PCM (SAS + dire
 host/input.c       field-based input engine: keyboard + gamepad + scripted routes + recording
 host/gamepad.cpp/.h  optional SDL3 gamepad (dlopen), PSP button/stick mapping via EOP input engine
 host/atrac.c/.h    ATRAC3/ATRAC3plus decoding via system libavcodec (dlopen, graceful fallback)
+host/mpeg.c        sceMpeg movie playback (demux/decode, stem lineage)
+host/input.c       field-based input engine (keyboard + gamepad + scripted routes + recording)
+host/gamepad.cpp   optional SDL3 gamepad (dlopen), PSP mapping via EOP input engine
+host/eop/          vendored tex_decode.c with the PSP DXT block-layout fix
 host/ge.c          GE display-list decoder driving, Eye of Providence submission,
                    X11 presentation, HUD, resolution selector, fullscreen
 launcher/          GTK3 graphical launcher
