@@ -265,13 +265,39 @@ static void sav_do_operation(HostMachine* m) {
   if (is_list && mode == 4) { /* LISTLOAD: pick first existing save from saveNameList */
     uint32_t list = rd32(m, p + 0x60);
     result = 0x80110306u;
+    /* Candidate folder resolutions: entry as full folder, game+entry, or
+     * the game folder itself (empty entry). First existing file wins. */
+    char cand_names[4][24];
+    int ncand = 0;
     if (list) {
-      for (int i = 0; i < 99; i++) {
+      for (int i = 0; i < 99 && ncand < 4; i++) {
         char nm[24]; gstr(m, list + (uint32_t)i * 20u, nm, 20);
+        { static int lg = 0; if (lg++ < 8) machine_log(m, "[savedata] LISTLOAD list[%d]='%s'\n", i, nm); }
         if (!nm[0]) break;
-        char tp[700]; snprintf(tp, sizeof tp, "%s/SAVEDATA/%s%s/%s", m->memstick_root, game, nm, file);
+        strncpy(cand_names[ncand++], nm, 23); cand_names[ncand-1][23] = 0;
+      }
+    }
+    if (!ncand) { cand_names[ncand][0] = 0; ncand = 1; }
+    for (int ci = 0; ci < ncand && result != 0; ci++) {
+      const char* nm = cand_names[ci];
+      char folders[3][600];
+      snprintf(folders[0], sizeof folders[0], "%s/SAVEDATA/%s%s", m->memstick_root, game, nm);
+      snprintf(folders[1], sizeof folders[1], "%s/SAVEDATA/%s", m->memstick_root, nm);
+      snprintf(folders[2], sizeof folders[2], "%s/SAVEDATA/%s", m->memstick_root, game);
+      for (int fi = 0; fi < 3; fi++) {
+        char tp[700]; snprintf(tp, sizeof tp, "%s/%s", folders[fi], file);
         FILE* tf = fopen(tp, "rb");
-        if (tf) { fclose(tf); save[0] = 0; strncpy(save, nm, 23); snprintf(dir, sizeof dir, "%s/SAVEDATA/%s%s", m->memstick_root, game, save); snprintf(path, sizeof path, "%s/%s", dir, file); result = 0; break; }
+        { static int lg = 0; if (lg++ < 12) machine_log(m, "[savedata] LISTLOAD try nm='%s' path='%s' -> %s\n", nm, tp, tf ? "hit" : "miss"); }
+        if (tf) {
+          fclose(tf);
+          save[0] = 0;
+          if (fi == 0) strncpy(save, nm, 23);
+          else if (fi == 1 && strncmp(nm, game, strlen(game)) == 0) strncpy(save, nm + strlen(game), 23);
+          snprintf(dir, sizeof dir, "%s", folders[fi]);
+          snprintf(path, sizeof path, "%s/%s", dir, file);
+          result = 0;
+          break;
+        }
       }
     }
     if (result == 0) {

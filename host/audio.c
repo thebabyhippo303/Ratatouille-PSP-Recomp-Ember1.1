@@ -260,7 +260,9 @@ void audio_capture(HostMachine* m, int ch, uint32_t guestBuf, int panned, int vo
   /* combine pan with per-channel volume caps (both 0x8000 = unity) */
   const int16_t* src = (const int16_t*)gptr(m, guestBuf);
   { static int dbgCh[16];
-    if (ch >= 0 && ch < 16 && dbgCh[ch] < 12) {
+    static int dbgOn = -1;
+    if (dbgOn < 0) dbgOn = getenv("RAT_PEAK_LOG") ? 1 : 0;
+    if (dbgOn && ch >= 0 && ch < 16 && dbgCh[ch] < 100000) {
       int peak = 0;
       int lim = n * (c->format ? 2 : 1);
       for (int i = 0; i < lim; i++) { int v = src[i] < 0 ? -src[i] : src[i]; if (v > peak) peak = v; }

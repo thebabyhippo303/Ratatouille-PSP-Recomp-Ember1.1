@@ -61,14 +61,14 @@ def main():
     # (title -> DOWN to Load Game -> CROSS). Fresh route file, same stick.
     if slots:
         load_route = out / "load.input"
-        load_route.write_text("900 CROSS 11\n2100 DOWN 6\n2200 CROSS 11\n3000 0x0 300 128 60\n")
+        load_route.write_text("900 CROSS 11\n2500 UP 30\n2600 0x0 10 128 0\n2700 RIGHT 6\n2850 CROSS 11\n3300 0x0 300 128 60\n")
         log2 = out / "run-load.log"
         cmd2 = [str(ROOT / "scripts" / "run.sh"), str(args.iso.resolve()), "--headless", "--no-hud",
                 "--memstick", str(out / "test"), "--log", str(log2), "--frames", "3600",
                 "--input", str(load_route), "--shots", "3500", "--shot-dir", str(out / "shots-load")]
         subprocess.run(cmd2, check=True, env=env)
         data2 = log2.read_text(errors="replace")
-        for part in ("exit code=0 fields=3600 ", "refused=0 =="):
+        for part in ("exit code=0 fields=3600 ", "refused=0 ==", "op mode=2 "):
             if part not in data2:
                 raise SystemExit(f"Load phase missing {part!r} in {log2}")
         print("Load phase passed (see shots-load/ for the loaded scene).")
