@@ -43,6 +43,8 @@ int main(int argc, char** argv) {
     else if (!strcmp(argv[i], "--input") && i + 1 < argc) { if (!input_file(m, argv[++i])) { fprintf(stderr, "bad input file\n"); return 2; } }
     else if (!strcmp(argv[i], "--record-input") && i + 1 < argc) { m->record = fopen(argv[++i], "w"); if (!m->record) { perror("record-input"); return 2; } }
     else if (!strcmp(argv[i], "--no-gamepad")) m->disable_gamepad = 1;
+    else if (!strcmp(argv[i], "--fast-until") && i + 1 < argc) m->fast_until = strtoull(argv[++i], NULL, 10);
+    else if (!strcmp(argv[i], "--pace")) m->pace_headless = 1;
     else if (!strcmp(argv[i], "--decrypted") && i + 1 < argc) decdir = argv[++i];
     else if (!strcmp(argv[i], "--shots") && i + 1 < argc) {
       char buf[1024]; strncpy(buf, argv[++i], sizeof buf - 1); buf[sizeof buf - 1] = 0;
