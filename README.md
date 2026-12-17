@@ -144,6 +144,19 @@ Runs headless from a blank memory stick: boot → movies → title →
 New Game → stick-driven run; asserts the exit counters and leaves
 captured PNGs under `work/replay-*/` for visual inspection.
 
+## Timeline (timed bring-up, Owner's clock)
+
+T0 = 05:16 CST. First playable push (title → 3D gameplay, keyboard input,
+silent audio) at ~T+56m. Subsequent stem-harvested improvements, each
+committed and pushed separately: real sceMpeg movies + VRAM-direct
+present (T+3h54m), stem audio flush/volume (T+4h08m), SDL3 gamepad +
+analog stick input engine (T+4h10m), PSP DXT tex_decode fix (T+4h12m),
+machine pacing/ELF hardening (T+4h14m), atomic saves (T+4h16m),
+pause/focus handling, memstick devctl, launcher cover/volume,
+repeat-last-frame quiet-vblank presents, replay smoke test, README
+screenshots — all verified by running the built host (route-driven
+progression past 17,000 fields with zero decoder errors).
+
 ## Current status
 
 - Boots through the memory-stick notice, logo/movie-skip, title menu (New Game / Load Game / Multiplayer / Options all render), into 3D gameplay with Remy controllable (D-pad movement verified by scripted input; camera follows).
