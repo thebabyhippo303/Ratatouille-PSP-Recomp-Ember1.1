@@ -14,6 +14,7 @@
 #include "nimbus_ge_decoder.h"
 #include "nimbus_psp_program.h"
 #include <hashi/psp_io.h>
+#include "gamepad.h"
 
 #define HOST_MAX_THREADS 96
 #define HOST_MAX_SEMA 128
@@ -135,11 +136,15 @@ typedef struct HostMachine {
   uint64_t start_wall_ms;
   uint64_t sched_wall0_ms;
 
-  // input
+  // input (field-based engine in host/input.c, gamepad in host/gamepad.cpp)
   uint32_t pad_buttons;           // live pad state (keyboard)
-  uint32_t route_mask;            // scripted pad state for current field
-  struct RouteEntry { uint64_t start, end; uint32_t mask; } route[128];
-  int route_n;
+  struct OrButtons controller;    // gamepad state (SDL3, optional)
+  int disable_gamepad;
+  struct OrButtons sample;        // merged sample for current field
+  struct RouteEntry { uint64_t start, end; uint32_t mask; int lx, ly; } *route;
+  unsigned route_begin, route_n, route_cap;
+  uint64_t route_end, record_first, record_length;
+  FILE* record;
 
   // ge callback data
   uint32_t ge_signal_entry, ge_finish_entry;
@@ -204,3 +209,7 @@ void present_frame(HostMachine* m, const uint8_t* rgba, int w, int h, int field)
 void present_pump(HostMachine* m);
 void present_close(HostMachine* m);
 uint32_t input_current(HostMachine* m);
+int input_file(HostMachine* m, const char* path);
+int input_spec(HostMachine* m, const char* text, int pad);
+void input_sample(HostMachine* m);
+void input_close(HostMachine* m);

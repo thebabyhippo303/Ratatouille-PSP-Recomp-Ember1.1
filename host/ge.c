@@ -17,6 +17,7 @@
 #include "providence/eop.h"
 #include "hud_font.h"
 #include "audio.h"
+#include "gamepad.h"
 
 #define WWIN 960
 #define HWIN 544
@@ -56,6 +57,8 @@ typedef struct HostGe {
   uint64_t last_present_ms;
   uint64_t hud_frames;
   int scale;
+  void* pad;
+  int pad_connected;
 } HostGe;
 
 /* ---- decoder memory callbacks (28-bit GE addresses) ---- */
@@ -167,6 +170,10 @@ void present_init(HostMachine* m) {
   XMapWindow(g->dpy, g->win);
   XFlush(g->dpy);
   g->has_win = 1;
+  if (!m->disable_gamepad) {
+    g->pad = or_pad_open();
+    if (!g->pad) machine_log(m, "[input] SDL3 unavailable, using keyboard\n");
+  }
   if (m->start_fullscreen) present_toggle_fullscreen(m);
 }
 
@@ -236,6 +243,10 @@ static void key_event(HostMachine* m, KeySym ks, int down) {
     case XK_BackSpace: bit = 0x001; break;                     // Select
     case XK_q: case XK_Q: bit = 0x100; break;                  // L
     case XK_e: case XK_E: bit = 0x200; break;                  // R
+    case XK_i: case XK_I: bit = 1u << 16; break;               // stick north
+    case XK_k: case XK_K: bit = 1u << 18; break;               // stick south
+    case XK_j: case XK_J: bit = 1u << 19; break;               // stick west
+    case XK_l: case XK_L: bit = 1u << 17; break;               // stick east
     case XK_Escape: machine_stop(m, 0); return;
     default: return;
   }
@@ -276,7 +287,20 @@ void present_pump(HostMachine* m) {
     if (ev.type == KeyPress) {
       KeySym ks = XLookupKeysym(&ev.xkey, 0);
       int alt = (ev.xkey.state & Mod1Mask) != 0;
-      if (ks == XK_F1) { g->hud = !g->hud; machine_log(m, "[host] HUD %s\n", g->hud ? "on" : "off"); }
+      if (ks == XK_m) {
+        m->muted = !m->muted;
+        if (m->muted) audio_reset_output();
+        machine_log(m, "[host] %s\n", m->muted ? "MUTED" : "UNMUTED");
+      }
+      else if (ks == XK_bracketleft || ks == XK_bracketright) {
+        m->muted = 0;
+        m->volume += ks == XK_bracketleft ? -5 : 5;
+        if (m->volume < 0) m->volume = 0;
+        if (m->volume > 100) m->volume = 100;
+        if (!m->volume) audio_reset_output();
+        machine_log(m, "[host] VOLUME %d%%\n", m->volume);
+      }
+      else if (ks == XK_F1) { g->hud = !g->hud; machine_log(m, "[host] HUD %s\n", g->hud ? "on" : "off"); }
       else if (ks == XK_F2) { present_cycle_scale(m); }
       else if (ks == XK_F11 || (ks == XK_Return && alt)) { present_toggle_fullscreen(m); }
       else key_event(m, ks, 1);
@@ -289,6 +313,15 @@ void present_pump(HostMachine* m) {
     else if (ev.type == ClientMessage && (Atom)ev.xclient.data.l[0] == g->wm_delete) machine_stop(m, 0);
     else if (ev.type == DestroyNotify) machine_stop(m, 0);
   }
+  if (g->pad) {
+    m->controller = or_pad_poll(g->pad, 1);
+    const char* pname = or_pad_name(g->pad);
+    if (!!pname != g->pad_connected) {
+      machine_log(m, "[input] gamepad %s\n", pname ? pname : "disconnected");
+      g->pad_connected = !!pname;
+    }
+  }
+  input_sample(m);
 }
 
 /* ---- software HUD, blended straight into the presented frame (single XPutImage = no flicker) ---- */
@@ -396,7 +429,9 @@ void present_frame(HostMachine* m, const uint8_t* rgba, int w, int h, int field)
 
 void present_close(HostMachine* m) {
   HostGe* g = m->ge;
-  if (!g || !g->has_win) return;
+  if (!g) return;
+  or_pad_close(g->pad); g->pad = NULL;
+  if (!g->has_win) return;
   if (g->img) { g->img->data = NULL; XDestroyImage(g->img); g->img = NULL; }
   XFreeGC(g->dpy, g->gc);
   XDestroyWindow(g->dpy, g->win);
@@ -405,11 +440,11 @@ void present_close(HostMachine* m) {
 }
 
 uint32_t input_current(HostMachine* m) {
-  uint32_t mask = m->pad_buttons;
-  for (int i = 0; i < m->route_n; i++) {
-    if (m->fields >= m->route[i].start && m->fields <= m->route[i].end) mask |= m->route[i].mask;
-  }
-  return mask;
+  // Sampling happens in present_pump (per vblank). Headless runs have no
+  // pump: sample here so scripted routes still apply.
+  if (m->headless && !m->ge) input_sample(m);
+  else if (m->headless) input_sample(m);
+  return m->sample.buttons;
 }
 
 /* ---- GE lifecycle ---- */

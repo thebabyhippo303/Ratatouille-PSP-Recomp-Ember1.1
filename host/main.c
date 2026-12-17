@@ -6,43 +6,6 @@
 #include "host.h"
 #include "audio.h"
 
-static uint32_t button_mask(const char* s) {
-  uint32_t m = 0;
-  char buf[256]; strncpy(buf, s, sizeof buf - 1); buf[sizeof buf - 1] = 0;
-  char* sv2 = NULL; for (char* tok = strtok_r(buf, "+|, ", &sv2); tok; tok = strtok_r(NULL, "+|, ", &sv2)) {
-    if (!strcasecmp(tok, "CROSS")) m |= 0x4000;
-    else if (!strcasecmp(tok, "CIRCLE")) m |= 0x2000;
-    else if (!strcasecmp(tok, "SQUARE")) m |= 0x8000;
-    else if (!strcasecmp(tok, "TRIANGLE")) m |= 0x1000;
-    else if (!strcasecmp(tok, "START")) m |= 0x8;
-    else if (!strcasecmp(tok, "SELECT")) m |= 0x1;
-    else if (!strcasecmp(tok, "UP")) m |= 0x10;
-    else if (!strcasecmp(tok, "RIGHT")) m |= 0x20;
-    else if (!strcasecmp(tok, "DOWN")) m |= 0x40;
-    else if (!strcasecmp(tok, "LEFT")) m |= 0x80;
-    else if (!strcasecmp(tok, "L")) m |= 0x100;
-    else if (!strcasecmp(tok, "R")) m |= 0x200;
-  }
-  return m;
-}
-
-static void parse_route(HostMachine* m, const char* spec) {
-  char buf[4096]; strncpy(buf, spec, sizeof buf - 1); buf[sizeof buf - 1] = 0;
-  char* sv = NULL; for (char* item = strtok_r(buf, ";", &sv); item; item = strtok_r(NULL, ";", &sv)) {
-    while (*item == ' ') item++;
-    char* colon = strchr(item, ':');
-    if (!colon) continue;
-    *colon = 0;
-    unsigned long long a = 0, b = 0;
-    if (sscanf(item, "%llu-%llu", &a, &b) != 2) { b = a = strtoull(item, NULL, 10); }
-    if (m->route_n < 128) {
-      m->route[m->route_n].start = a; m->route[m->route_n].end = b;
-      m->route[m->route_n].mask = button_mask(colon + 1);
-      m->route_n++;
-    }
-  }
-}
-
 int main(int argc, char** argv) {
   static HostMachine M;
   HostMachine* m = &M;
@@ -77,6 +40,9 @@ int main(int argc, char** argv) {
     else if (!strcmp(argv[i], "--frames") && i + 1 < argc) m->max_frames = atoi(argv[++i]);
     else if (!strcmp(argv[i], "--timeout") && i + 1 < argc) m->timeout_sec = atof(argv[++i]);
     else if (!strcmp(argv[i], "--route") && i + 1 < argc) route = argv[++i];
+    else if (!strcmp(argv[i], "--input") && i + 1 < argc) { if (!input_file(m, argv[++i])) { fprintf(stderr, "bad input file\n"); return 2; } }
+    else if (!strcmp(argv[i], "--record-input") && i + 1 < argc) { m->record = fopen(argv[++i], "w"); if (!m->record) { perror("record-input"); return 2; } }
+    else if (!strcmp(argv[i], "--no-gamepad")) m->disable_gamepad = 1;
     else if (!strcmp(argv[i], "--decrypted") && i + 1 < argc) decdir = argv[++i];
     else if (!strcmp(argv[i], "--shots") && i + 1 < argc) {
       char buf[1024]; strncpy(buf, argv[++i], sizeof buf - 1); buf[sizeof buf - 1] = 0;
@@ -88,7 +54,7 @@ int main(int argc, char** argv) {
   snprintf(m->decdir, sizeof m->decdir, "%s", decdir);
   m->logf = fopen(log_path, "w");
   if (!m->logf) m->logf = stderr;
-  if (route) parse_route(m, route);
+  if (route && !input_spec(m, route, 0)) { fprintf(stderr, "bad --route spec\n"); return 2; }
   if (m->shot_dir) mkdir(m->shot_dir, 0775);
   machine_log(m, "== Nimbus test host ULUS10247 Ratatouille (kit07 + hashi-lib + Eye of Providence) ==\n");
   if (machine_load_program(m) != 0) { machine_fatal(m, "nimbus_psp_get_module failed"); goto done; }
@@ -133,6 +99,7 @@ done:
               m->stop_code, (unsigned long long)m->fields,
               (unsigned long long)pic, (unsigned long long)sub, (unsigned long long)ref); }
   if (m->logf) { fclose(m->logf); m->logf = NULL; }
+  input_close(m);
   audio_shutdown(m);
   ge_shutdown(m);
   if (m->io) hashi_psp_io_destroy(m->io);

@@ -1255,11 +1255,12 @@ int hle_call(NimbusPspCtx* c, uint32_t nid) {
     uint32_t buf = A0; int n = (int)A1;
     if (!buf) RET(0);
     uint32_t btns = input_current(m);
-    if (m->hle_trace && (btns || (m->fields >= 295 && m->fields <= 320))) machine_log(m, "[ctrl] ReadBufferPositive buttons=%08x field=%llu\n", btns, (unsigned long long)m->fields);
+    int lx = m->sample.lx, ly = m->sample.ly;
+    if (m->hle_trace && btns) machine_log(m, "[ctrl] ReadBufferPositive buttons=%08x field=%llu\n", btns, (unsigned long long)m->fields);
     for (int i = 0; i < n && i < 4; i++) {
-      wr32(m, buf + i * 16, (uint32_t)(m->now_us / 1000u));
+      wr32(m, buf + i * 16, (uint32_t)m->now_us);
       wr32(m, buf + i * 16 + 4, btns);
-      wr8(m, buf + i * 16 + 8, 128); wr8(m, buf + i * 16 + 9, 128);
+      wr8(m, buf + i * 16 + 8, (uint8_t)lx); wr8(m, buf + i * 16 + 9, (uint8_t)ly);
     }
     RET(n > 1 ? 1 : n);
   }
