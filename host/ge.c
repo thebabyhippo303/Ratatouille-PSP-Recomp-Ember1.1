@@ -573,6 +573,8 @@ void ge_vblank(HostMachine* m) {
       present_pump(m);
     }
     m->pace_deadline_ns = 0;
+    g->last_present_ms = 0;
+    g->fps = 0; g->frame_ms = 0;
     machine_log(m, "[host] resumed field=%llu\n", (unsigned long long)m->fields);
   }
   int flipped = 0;
