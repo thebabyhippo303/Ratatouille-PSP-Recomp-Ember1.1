@@ -7,6 +7,7 @@
 #include <time.h>
 #include <unistd.h>
 #include <sys/stat.h>
+#include <fcntl.h>
 #include <dirent.h>
 #include "host.h"
 #include "hle_table.h"
@@ -192,6 +193,29 @@ static void sav_mkdirs(const char* path) {
   for (char* q = tmp + 1; *q; q++) if (*q == '/') { *q = 0; mkdir(tmp, 0775); *q = '/'; }
   mkdir(tmp, 0775);
 }
+
+/* Atomic save commit (stem lineage): finish the new file beside the target,
+ * keep a same-sized previous save as <file>.bak, then rename into place. */
+static int sav_write_atomic(HostMachine* m, const char* path, const uint8_t* data, size_t size) {
+  char temp[768], backup[768];
+  snprintf(temp, sizeof temp, "%s.pending-%ld", path, (long)getpid());
+  snprintf(backup, sizeof backup, "%s.bak", path);
+  FILE* f = fopen(temp, "wb");
+  if (!f) return -1;
+  int ok = size == 0 || (data && fwrite(data, 1, size, f) == size);
+  if (ok && fflush(f) != 0) ok = 0;
+  if (ok && fsync(fileno(f)) != 0) ok = 0;
+  if (fclose(f) != 0) ok = 0;
+  struct stat st;
+  if (ok && stat(path, &st) == 0 && S_ISREG(st.st_mode) && (size_t)st.st_size == size) {
+    if (link(path, backup) != 0) { FILE* bf = fopen(backup, "wb"); if (bf) { FILE* of = fopen(path, "rb"); if (of) { char buf[8192]; size_t r; while ((r = fread(buf, 1, sizeof buf, of)) > 0) fwrite(buf, 1, r, bf); fclose(of); } fclose(bf); } }
+  }
+  if (!ok || rename(temp, path) != 0) { unlink(temp); return -1; }
+  int dfd = open(".", O_RDONLY | O_DIRECTORY);
+  if (dfd >= 0) { fsync(dfd); close(dfd); }
+  (void)m;
+  return 0;
+}
 static void sav_do_operation(HostMachine* m) {
   uint32_t p = sav_state.params, mode = sav_state.mode;
   if (!p) return;
@@ -274,13 +298,8 @@ static void sav_do_operation(HostMachine* m) {
     if (!file[0] || dataSize > bufSize) result = 0x80110388u;
     else {
       sav_mkdirs(dir);
-      FILE* f = fopen(path, "wb");
-      if (!f) result = 0x80110385u;
-      else {
-        if (dataSize && dataBuf) fwrite(gptr(m, dataBuf), 1, dataSize, f);
-        fclose(f);
-        wr32(m, p + 0x7C, dataSize);
-      }
+      if (sav_write_atomic(m, path, dataBuf ? gptr(m, dataBuf) : NULL, dataSize) != 0) result = 0x80110385u;
+      else wr32(m, p + 0x7C, dataSize);
     }
   } else if (mode == 9 || mode == 7 || mode == 10) { // AUTODELETE/DELETE
     remove(path); result = 0;
