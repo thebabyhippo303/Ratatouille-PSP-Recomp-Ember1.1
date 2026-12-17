@@ -8,6 +8,7 @@
 #include <unistd.h>
 #include <sys/stat.h>
 #include <fcntl.h>
+#include <sys/statvfs.h>
 #include <dirent.h>
 #include "host.h"
 #include "hle_table.h"
@@ -1138,7 +1139,24 @@ int hle_call(NimbusPspCtx* c, uint32_t nid) {
   case H_sceIoDclose: RET(hashi_psp_io_close(m->io, (int)A0));
   case H_sceIoChangeAsyncPriority: RET(0);
   case H_sceIoDevctl: {
-    machine_log(m, "[io] devctl path? cmd=%08x\n", A1);
+    /* (device, cmd, indata, inlen, outdata, outlen). Memory-stick commands
+     * answer from the host store (OutRun stem behaviour). */
+    uint32_t cmd = A1, in = A2, out = T0;
+    char dev[32]; gstr(m, A0, dev, sizeof dev);
+    { static int lg = 0; if (lg++ < 20) machine_log(m, "[io] devctl '%s' cmd=%08x in=%08x inlen=%u out=%08x outlen=%u\n", dev, cmd, in, A3, out, c->r[9]); }
+    if (cmd == 0x02425823u) { if (out) wr32(m, out, 1); RET(0); }   /* MS inserted: yes */
+    if (cmd == 0x02415821u) RET(0);                                  /* register insert/eject callback */
+    if (cmd == 0x02425818u) {                                        /* free space of the stick */
+      uint32_t st = in ? rd32(m, in) : 0;
+      struct statvfs fs; uint64_t freeb = 0;
+      if (!statvfs(m->memstick_root, &fs)) freeb = (uint64_t)fs.f_bavail * fs.f_frsize;
+      if (freeb > (64ull << 20)) freeb = 64ull << 20;
+      const uint32_t sector = 0x200, per = 0x40;
+      const uint32_t clusters = (uint32_t)((64ull << 20) / (sector * per));
+      const uint32_t freec = (uint32_t)(freeb / (sector * per));
+      if (st) { wr32(m, st, clusters); wr32(m, st + 4, freec); wr32(m, st + 8, clusters); wr32(m, st + 12, sector); wr32(m, st + 16, per); }
+      RET(0);
+    }
     RET(0);
   }
   case H_sceIoOpenAsync: {
