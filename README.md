@@ -114,11 +114,29 @@ tools/             gen_hle_table.py (HLE table generator)
 - Audio: SAS voices (VAG SFX/loops) are mixed by `host/sas.c` and played via ALSA; streamed BGM is decoded from ATRAC3 by `host/atrac.c` through the system `libavcodec` (dlopen; audio is silent for streams if unavailable). Channel busy/backpressure follows PSP semantics: non-blocking output returns `SCE_ERROR_AUDIO_CHANNEL_BUSY` while a buffer is still playing, and the game's VoiceThread falls back to blocking output to pace itself.
 - Saves: the savedata utility handles AUTOLOAD/AUTOSAVE/LOAD/SAVE/LIST modes against the memory-stick folder (`work/memstick/memstick/SAVEDATA/ULUS10247...`). At boot the game only issues a SIZES query.
 
+## Performance
+
+Measured on the bring-up laptop (22 threads, software Vulkan under Xvfb):
+headless uncapped ≈157 display fields/s (3,600 fields in 22.9 s wall);
+windowed presentation paces to 60 fps with absolute deadlines. The HUD
+shows FPS (presents/s), DRAW (fields/s with new GE draws), frame and
+emulation ms, and the internal/window sizes.
+
+## Smoke test
+
+```sh
+python3 tests/replay.py "/path/to/Disney-Pixar Ratatouille (USA).iso"
+```
+
+Runs headless from a blank memory stick: boot → movies → title →
+New Game → stick-driven run; asserts the exit counters and leaves
+captured PNGs under `work/replay-*/` for visual inspection.
+
 ## Current status
 
 - Boots through the memory-stick notice, logo/movie-skip, title menu (New Game / Load Game / Multiplayer / Options all render), into 3D gameplay with Remy controllable (D-pad movement verified by scripted input; camera follows).
 - Rendering: full GE display lists submitted through Eye of Providence (tens of thousands of draws in a short session, 0 decoder errors); internal resolution selector 1x–8x/4K, fullscreen, resizable aspect-fit window.
-- Audio: SAS SFX/loop voices audible through ALSA; ATRAC3 menu BGM decoding with healthy levels. Ad-hoc networking services are stubbed (no multiplayer transport in this port).
+- Audio: SAS SFX/loop voices audible through ALSA; ATRAC3 menu BGM and movie audio decoding with healthy levels. Ad-hoc networking services are stubbed (no multiplayer transport in this port).
 - Movies verified on screen (Disney/Pixar logo intro, copyright card) with decoded audio. Remaining gaps: font glyphs are stubbed (menus use the game's bitmap fonts); a few PSP services remain minimal stubs.
 
 ## License and provenance

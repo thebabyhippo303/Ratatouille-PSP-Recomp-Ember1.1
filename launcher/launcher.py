@@ -299,7 +299,7 @@ class Launcher(Gtk.Window):
 
         self.status_rows = {}
         grid = Gtk.Grid(column_spacing=12, row_spacing=9)
-        for i, key in enumerate(("Core", "ISO", "Install data", "Renderer")):
+        for i, key in enumerate(("Core", "ISO", "Boot image", "Renderer")):
             k = Gtk.Label(label=key); k.set_halign(Gtk.Align.START); k.get_style_context().add_class("status-key")
             v = Gtk.Label(label="…"); v.set_halign(Gtk.Align.START); v.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
             v.set_max_width_chars(26); v.get_style_context().add_class("status-val")
@@ -476,7 +476,7 @@ class Launcher(Gtk.Window):
         iso = st["iso"]
         setv("ISO", iso.name if iso else "Not selected", "ok" if iso else "bad")
         self._refresh_cover(iso)
-        setv("Install data", "Ready" if st["install"] else "Missing — Build core", "ok" if st["install"] else "bad")
+        setv("Boot image", "Ready" if st["install"] else "Missing — Build core", "ok" if st["install"] else "bad")
         setv("Renderer", "Eye of Providence" if st["renderer"] else "Missing", "ok" if st["renderer"] else "bad")
         if not self.proc:
             if st["host"] and st["iso"] and st["core"] and st["install"]:
