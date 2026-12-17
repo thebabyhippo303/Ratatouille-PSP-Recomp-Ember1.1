@@ -61,6 +61,10 @@ int main(int argc, char** argv) {
     else if (!strcmp(argv[i], "--log") && i + 1 < argc) log_path = argv[++i];
     else if (!strcmp(argv[i], "--headless")) m->headless = 1;
     else if (!strcmp(argv[i], "--no-audio")) m->no_audio = 1;
+    else if (!strcmp(argv[i], "--volume") && i + 1 < argc) {
+      long v = strtol(argv[++i], NULL, 10);
+      m->volume = v < 0 ? 0 : v > 100 ? 100 : (int)v;
+    }
     else if (!strcmp(argv[i], "--verbose")) m->verbose = 1;
     else if (!strcmp(argv[i], "--trace")) { m->verbose = 1; m->hle_trace = 1; }
     else if (!strcmp(argv[i], "--scale") && i + 1 < argc) m->scale = atoi(argv[++i]);

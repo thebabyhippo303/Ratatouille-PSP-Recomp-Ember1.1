@@ -1,4 +1,4 @@
-/* Host audio output for the ULUS10247 port: captures PCM produced by
+/* Host audio output for the PSP port: captures PCM produced by
  * guest sceAudio outputs (which include the SAS mixer output and any
  * direct/atrac-decoded PCM the game plays) and plays it through ALSA.
  * If no audio device is available the capture is silently discarded
@@ -9,6 +9,7 @@ struct HostMachine;
 
 void audio_init(struct HostMachine* m);
 void audio_shutdown(struct HostMachine* m);
+void audio_reset_output(void);
 /* capture guest PCM buffer for a channel output; volL/volR are PSP pan
  * volumes (0x8000 = unity) when panned!=0, ignored otherwise. */
 void audio_capture(struct HostMachine* m, int ch, uint32_t guestBuf, int panned, int volL, int volR);

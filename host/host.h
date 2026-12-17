@@ -121,6 +121,8 @@ typedef struct HostMachine {
   int vram_fb_dirty;      /* guest CPU-wrote VRAM (e.g. movie frames) since last present */
   int headless;
   int no_audio;
+  int volume, muted;      /* host audio volume 0..100 + mute (stem audio.c) */
+  uint64_t fast_until;    /* fields before which audio capture is skipped */
   int scale;
   int win_w, win_h;         // requested window size (default 960x544)
   int start_fullscreen;     // open fullscreen at start
