@@ -56,6 +56,22 @@ def main():
     save = out / "test" / "memstick" / "SAVEDATA"
     slots = sorted(p.name for p in save.iterdir()) if save.is_dir() else []
     print("Save slots:", slots if slots else "none created in this run (boot only queries sizes)")
+
+    # Phase 2: relaunch on the same memory stick and LOAD the save
+    # (title -> DOWN to Load Game -> CROSS). Fresh route file, same stick.
+    if slots:
+        load_route = out / "load.input"
+        load_route.write_text("900 CROSS 11\n2100 DOWN 6\n2200 CROSS 11\n3000 0x0 300 128 60\n")
+        log2 = out / "run-load.log"
+        cmd2 = [str(ROOT / "scripts" / "run.sh"), str(args.iso.resolve()), "--headless", "--no-hud",
+                "--memstick", str(out / "test"), "--log", str(log2), "--frames", "3600",
+                "--input", str(load_route), "--shots", "3500", "--shot-dir", str(out / "shots-load")]
+        subprocess.run(cmd2, check=True, env=env)
+        data2 = log2.read_text(errors="replace")
+        for part in ("exit code=0 fields=3600 ", "refused=0 =="):
+            if part not in data2:
+                raise SystemExit(f"Load phase missing {part!r} in {log2}")
+        print("Load phase passed (see shots-load/ for the loaded scene).")
     print("Boot counters passed. Check any captured images for visual correctness.")
 
 
