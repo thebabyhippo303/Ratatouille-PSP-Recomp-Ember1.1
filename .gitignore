@@ -1,0 +1,19 @@
+# Game-derived and tool-derived inputs stay out of the repository.
+work/
+lift
+build/
+tools
+ref-uni/
+ref-ben10/
+iso_files/
+*.iso
+*.7z
+*.dec
+*.elf
+*.o
+*.a
+*.so
+*.log
+__pycache__/
+*.pyc
+Disney-Pixar Ratatouille.zip
