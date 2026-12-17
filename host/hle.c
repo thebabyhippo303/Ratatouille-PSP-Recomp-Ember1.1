@@ -1739,7 +1739,11 @@ int hle_call(NimbusPspCtx* c, uint32_t nid) {
   case H_sceDmacMemcpy: {
     uint32_t dst = A0, src = A1, n = A2;
     if (n && n < 0x08000000u) memmove(gptr(m, dst), gptr(m, src), n);
-    if (n && (dst & 0x3FFFFFFFu) >= 0x04000000u && (dst & 0x3FFFFFFFu) < 0x04200000u) m->vram_fb_dirty = 1;
+    if (n && (dst & 0x3FFFFFFFu) >= 0x04000000u && (dst & 0x3FFFFFFFu) < 0x04200000u) {
+      m->vram_fb_dirty = 1;
+      m->vram_fb_addr = dst & 0x3FFFFFFFu;
+      m->vram_fb_size = n;
+    }
     RET(0);
   }
   case H_scePspNpDrm_user_nid_08d98894:

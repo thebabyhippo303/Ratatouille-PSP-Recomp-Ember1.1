@@ -30,6 +30,8 @@ typedef struct HostGe {
   NgeMem mem;
   uint8_t* rgb;
   int rw, rh;
+  uint8_t* last_rgb;
+  int last_rw, last_rh;
   uint32_t fb_addr, fb_stride, fb_psm;
   int fb_valid;
   uint32_t pending_fb_addr, pending_fb_stride, pending_fb_psm;
@@ -480,6 +482,17 @@ void ge_set_framebuf(HostMachine* m, uint32_t addr, uint32_t stride, uint32_t ps
   g->pending_fb_addr = addr; g->pending_fb_stride = stride; g->pending_fb_psm = psm; g->pending_fb = 1;
 }
 
+static void ge_remember_frame(HostGe* g, const uint8_t* rgba, int w, int h) {
+  if (!rgba || w <= 0 || h <= 0) return;
+  if (!g->last_rgb || g->last_rw != w || g->last_rh != h) {
+    free(g->last_rgb);
+    g->last_rgb = malloc((size_t)w * h * 4);
+    g->last_rw = w; g->last_rh = h;
+    if (!g->last_rgb) { g->last_rw = g->last_rh = 0; return; }
+  }
+  memcpy(g->last_rgb, rgba, (size_t)w * h * 4);
+}
+
 /* Present the guest VRAM framebuffer directly (movie playback path:
  * the game DMAC-copies decoded frames into VRAM and flips with no GE
  * draws, so the EOP readback stays black). */
@@ -512,6 +525,7 @@ static int present_vram_raw(HostMachine* m) {
   }
   g->pictures++;
   g->hud_frames++;
+  ge_remember_frame(g, g->rgb, 480, 272);
   present_frame(m, g->rgb, 480, 272, (int)m->fields);
   if (m->shot_dir) {
     for (int k = 0; k < m->shot_n; k++) {
@@ -543,7 +557,9 @@ void ge_vblank(HostMachine* m) {
     m->pace_deadline_ns = 0;
     machine_log(m, "[host] resumed field=%llu\n", (unsigned long long)m->fields);
   }
+  int flipped = 0;
   if (g->pending_fb) {
+    flipped = !g->fb_valid || g->pending_fb_addr != g->fb_addr;
     g->fb_addr = g->pending_fb_addr; g->fb_stride = g->pending_fb_stride; g->fb_psm = g->pending_fb_psm;
     g->fb_valid = 1; g->pending_fb = 0;
   }
@@ -553,14 +569,45 @@ void ge_vblank(HostMachine* m) {
   {
     int drew = g->lists_run != g->lists_run_last_vblank;
     g->lists_run_last_vblank = g->lists_run;
-    if (g->fb_valid && !drew && m->vram_fb_dirty && present_vram_raw(m)) {
+    int overlap = 0;
+    if (g->fb_valid && m->vram_fb_dirty) {
+      int bpp = (g->fb_psm & 3) == 3 ? 4 : 2;
+      uint32_t fb_base = g->fb_addr & 0x3FFFFFFFu;
+      uint32_t stride_px = g->fb_stride >= 480 ? g->fb_stride : 512;
+      uint32_t fb_end = fb_base + stride_px * 272u * (uint32_t)bpp;
+      uint32_t d_end = m->vram_fb_addr + m->vram_fb_size;
+      overlap = m->vram_fb_addr < fb_end && fb_base < d_end;
+    }
+    if (overlap && (flipped || !drew) && present_vram_raw(m)) {
+      /* Guest DMAC-copied a full frame into the displayed page (movie
+       * path): the VRAM content is authoritative for this flip. */
       m->vram_fb_dirty = 0;
       size_t b2 = 0;
       void* f2 = nge_dec_seal(g->dec, 0, m->fields, g->frame_seq++, &b2);
       free(f2);
       return;
     }
-    if (drew) m->vram_fb_dirty = 0;
+    /* keep dirty until the DMAC'd page is actually flipped to */
+    if (!drew && !overlap && g->last_rgb) {
+      /* Quiet vblank (e.g. between 30fps movie frames): re-present the
+       * last picture instead of the EOP draw-less-target readback. */
+      g->hud_frames++;
+      present_frame(m, g->last_rgb, g->last_rw, g->last_rh, (int)m->fields);
+      if (m->shot_dir) {
+        for (int k = 0; k < m->shot_n; k++) {
+          if (!m->shot_taken[k] && m->shot_frames[k] == m->fields) {
+            char path[1024]; snprintf(path, sizeof path, "%s/frame_%06llu.png", m->shot_dir, (unsigned long long)m->fields);
+            ge_save_png(path, g->last_rgb, g->last_rw, g->last_rh);
+            m->shot_taken[k] = 1;
+            machine_log(m, "[shot] %s (%ux%u repeat)\n", path, g->last_rw, g->last_rh);
+          }
+        }
+      }
+      size_t b3 = 0;
+      void* f3 = nge_dec_seal(g->dec, 0, m->fields, g->frame_seq++, &b3);
+      free(f3);
+      return;
+    }
   }
   size_t bytes = 0;
   void* frame = nge_dec_seal(g->dec, 0, m->fields, g->frame_seq++, &bytes);
@@ -591,6 +638,7 @@ void ge_vblank(HostMachine* m) {
             g->last_present_ms = t1;
             double emu = (double)(t1 - t0);
             g->emu_ms = g->emu_ms > 0.0 ? g->emu_ms * 0.9 + emu * 0.1 : emu;
+            ge_remember_frame(g, g->rgb, (int)w, (int)h);
             present_frame(m, g->rgb, (int)w, (int)h, (int)m->fields);
             if (m->shot_dir) {
               for (int k = 0; k < m->shot_n; k++) {

@@ -120,6 +120,7 @@ typedef struct HostMachine {
   // display / GE
   struct HostGe *ge;
   int vram_fb_dirty;      /* guest CPU-wrote VRAM (e.g. movie frames) since last present */
+  uint32_t vram_fb_addr, vram_fb_size;  /* last DMAC copy range into VRAM */
   int headless;
   int no_audio;
   int volume, muted;      /* host audio volume 0..100 + mute (stem audio.c) */
