@@ -9,6 +9,18 @@ A Linux native static-recompilation port of **Disney-Pixar Ratatouille** (PSP, U
 
 License: **GPL-3.0** for our contributions. Official tooling lives in its own repositories. See [PROVENANCE.md](PROVENANCE.md).
 
+## Screenshots
+
+| Launcher | Intro movie (decoded) |
+|---|---|
+| ![Launcher](screenshots/launcher.png) | ![Intro movie](screenshots/movie-disney.png) |
+
+| Title screen | Gameplay |
+|---|---|
+| ![Title](screenshots/title.png) | ![Gameplay](screenshots/gameplay-apartment.png) |
+
+![Gameplay further in](screenshots/gameplay-room2.png)
+
 ## No game code or assets are in this repository
 
 This repo contains **only our own source and scripts**. It ships no ISO, no decrypted executable, no lifted core and no third-party binaries. The build scripts derive everything locally from **your own copy of the game disc** and the official tooling installed on your machine. (ULUS10247 ships a plain unencrypted `BOOT.BIN`, so — unlike UNI/Ben10 — no PPSSPP dump or PGD decryption step is needed.)

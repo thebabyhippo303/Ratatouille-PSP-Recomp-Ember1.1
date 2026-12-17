@@ -427,6 +427,18 @@ void present_frame(HostMachine* m, const uint8_t* rgba, int w, int h, int field)
   (void)field;
   if (!g || !g->has_win || !rgba || w <= 0 || h <= 0) return;
   if (!g->img || !g->xbuf || g->win_w <= 0 || g->win_h <= 0) return;
+  {
+    uint64_t now = g_now_ms();
+    if (g->last_present_ms) {
+      double dt = (double)(now - g->last_present_ms);
+      if (dt > 0.0) {
+        double inst = 1000.0 / dt;
+        g->fps = g->fps > 0.0 ? g->fps * 0.9 + inst * 0.1 : inst;
+        g->frame_ms = g->frame_ms > 0.0 ? g->frame_ms * 0.9 + dt * 0.1 : dt;
+      }
+    }
+    g->last_present_ms = now;
+  }
   int dw = g->win_w, dh = g->win_h;
   /* aspect-preserving fit with black bars */
   double sx = (double)dw / (double)w, sy = (double)dh / (double)h;
@@ -658,15 +670,6 @@ void ge_vblank(HostMachine* m) {
             uint64_t t1 = g_now_ms();
             g->pictures++;
             g->hud_frames++;
-            if (g->last_present_ms) {
-              double dt = (double)(t1 - g->last_present_ms);
-              if (dt > 0.0) {
-                double inst_fps = 1000.0 / dt;
-                g->fps = g->fps > 0.0 ? g->fps * 0.9 + inst_fps * 0.1 : inst_fps;
-                g->frame_ms = g->frame_ms > 0.0 ? g->frame_ms * 0.9 + dt * 0.1 : dt;
-              }
-            }
-            g->last_present_ms = t1;
             double emu = (double)(t1 - t0);
             g->emu_ms = g->emu_ms > 0.0 ? g->emu_ms * 0.9 + emu * 0.1 : emu;
             ge_remember_frame(g, g->rgb, (int)w, (int)h);
