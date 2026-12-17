@@ -552,7 +552,8 @@ class Launcher(Gtk.Window):
         head = Gtk.Label(); head.set_markup("<b>Game pad (PSP)</b>"); head.set_halign(Gtk.Align.START)
         box.pack_start(head, False, False, 0)
         grid = Gtk.Grid(column_spacing=36, row_spacing=6)
-        rows = [("D-pad", "Arrow keys"), ("Cross (confirm / jump)", "Z or Space"),
+        rows = [("D-pad", "Arrow keys"), ("Analog stick", "I J K L or gamepad"),
+                ("Cross (confirm / jump)", "Z or Space"),
                 ("Circle", "X"), ("Square", "A"), ("Triangle", "S"),
                 ("Start", "Enter"), ("Select", "BackSpace"), ("L / R", "Q / E"), ("Quit", "Escape")]
         for i, (a, b) in enumerate(rows):
@@ -562,8 +563,9 @@ class Launcher(Gtk.Window):
         head2 = Gtk.Label(); head2.set_markup("<b>Host</b>"); head2.set_halign(Gtk.Align.START)
         head2.set_margin_top(8); box.pack_start(head2, False, False, 0)
         grid2 = Gtk.Grid(column_spacing=36, row_spacing=6)
-        rows2 = [("Performance HUD", "F1"), ("Internal resolution 1x–4x", "F2"),
-                 ("Fullscreen", "F11 or Alt+Enter")]
+        rows2 = [("Performance HUD", "F1"), ("Internal resolution 1x–4K", "F2"),
+                 ("Fullscreen", "F11 or Alt+Enter"), ("Pause / resume", "P"),
+                 ("Mute / volume", "M / [ / ]")]
         for i, (a, b) in enumerate(rows2):
             l = Gtk.Label(label=a); l.set_halign(Gtk.Align.START); r = Gtk.Label(label=b); r.set_halign(Gtk.Align.START)
             grid2.attach(l, 0, i, 1, 1); grid2.attach(r, 1, i, 1, 1)
@@ -585,7 +587,7 @@ class Launcher(Gtk.Window):
             "• Original GPL-3.0 host runtime and launcher (Ember 1.1, adapted from our UNI port)\n\n"
             "<b>No game code or assets are included</b> — the scripts build the lifted core and "
             "from your own ISO (plain BOOT.BIN — no PGD/INSDIR decryption needed).\n\n"
-            "Host controls: F1 HUD · F2 internal resolution · F11 fullscreen.\n\n"
+            "Host controls: F1 HUD · F2 internal resolution · F11 fullscreen · P pause · M mute.\n\n"
             "License: GPL-3.0-or-later for our contributions. See PROVENANCE.md in the repository."
         )
         lbl = Gtk.Label(); lbl.set_markup(txt); lbl.set_line_wrap(True); lbl.set_max_width_chars(62)
