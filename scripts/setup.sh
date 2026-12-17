@@ -16,7 +16,7 @@ fi
 
 # 1. hashi-lib (PSP I/O: ISO/CSO disc reader and host file system) - https://github.com/thebabyhippo303/hashi-lib
 HASHI="${HASHI_LIB:-$TOOLS/hashi-lib}"
-if [ ! -d "$HASHI/.git" ]; then
+if [ ! -d "$HASHI/.git" ] && [ ! -f "$HASHI/CMakeLists.txt" ]; then
   echo "== cloning hashi-lib"
   git clone --depth 1 https://github.com/thebabyhippo303/hashi-lib.git "$HASHI"
 fi
