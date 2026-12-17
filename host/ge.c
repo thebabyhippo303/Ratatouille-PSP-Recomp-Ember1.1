@@ -55,7 +55,8 @@ typedef struct HostGe {
   Atom wm_delete;
   unsigned long col_bg, col_text, col_good, col_dim;
   // performance metrics
-  double fps, frame_ms, emu_ms;
+  double fps, frame_ms, emu_ms, draw_fps;
+  uint64_t draw_win_start_ms, draw_win_fields;
   uint64_t last_present_ms;
   uint64_t hud_frames;
   int scale;
@@ -377,7 +378,7 @@ static void draw_hud(HostMachine* m) {
   uint32_t* buf = g->xbuf;
   int scale = (bw >= 1400) ? 2 : (bw >= 700 ? 2 : 1);
   if (bh < 300) scale = 1;
-  int cols = 44;
+  int cols = 52;
   int pad = 7 * scale;
   int line_h = 9 * scale + 4 * scale;
   int box_w = cols * 6 * scale + pad * 2;
@@ -393,7 +394,7 @@ static void draw_hud(HostMachine* m) {
       hud_blend(buf, bw, bh, bx + 2 * scale + i, by + j, 0xff8a3d, 235);
   int iscale = g->scale > 0 ? g->scale : m->scale;
   char l1[160], l2[160], l3[160];
-  snprintf(l1, sizeof l1, "FPS %5.1f   FRAME %4.1f MS   EMU %4.1f MS", g->fps, g->frame_ms, g->emu_ms);
+  snprintf(l1, sizeof l1, "FPS %5.1f   DRAW %5.1f   FRAME %4.1f MS   EMU %4.1f MS", g->fps, g->draw_fps, g->frame_ms, g->emu_ms);
   snprintf(l2, sizeof l2, "INTERNAL %dX (%dx%d)   WINDOW %dx%d", iscale, 480 * iscale, 272 * iscale, bw, bh);
   snprintf(l3, sizeof l3, "F1 HUD   F2 RESOLUTION   F11 FULLSCREEN");
   int tx = bx + 6 * scale + pad;
@@ -589,6 +590,16 @@ void ge_vblank(HostMachine* m) {
   {
     int drew = g->lists_run != g->lists_run_last_vblank;
     g->lists_run_last_vblank = g->lists_run;
+    {
+      uint64_t now_ms = g_now_ms();
+      if (!g->draw_win_start_ms) g->draw_win_start_ms = now_ms;
+      if (drew) g->draw_win_fields++;
+      if (now_ms - g->draw_win_start_ms >= 1000) {
+        g->draw_fps = (double)g->draw_win_fields * 1000.0 / (double)(now_ms - g->draw_win_start_ms);
+        g->draw_win_fields = 0;
+        g->draw_win_start_ms = now_ms;
+      }
+    }
     int overlap = 0;
     if (g->fb_valid && m->vram_fb_dirty) {
       int bpp = (g->fb_psm & 3) == 3 ? 4 : 2;
