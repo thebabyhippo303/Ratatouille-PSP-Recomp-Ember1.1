@@ -55,12 +55,12 @@ echo "== building host"
   -I"$LIFT/source/cpu/include" -I"$LIFT/source/cpu/src" -I"$LIFT/source/split" \
   -I"$NIMBUS_HLE_INC" \
   -I"$EOP_INC" -I"$EOP_INC/providence" \
-  -I"$HASHI/components/psp-io/include" \
-  "$ROOT/host/main.c" "$ROOT/host/machine.c" "$ROOT/host/hle.c" "$ROOT/host/ge.c" "$ROOT/host/sas.c" "$ROOT/host/audio.c" "$ROOT/host/atrac.c" \
+  -I"$HASHI/components/psp-io/include" -I"$ROOT/tools/ffmpeg-dev/usr/include/x86_64-linux-gnu" \
+  "$ROOT/host/main.c" "$ROOT/host/machine.c" "$ROOT/host/hle.c" "$ROOT/host/ge.c" "$ROOT/host/sas.c" "$ROOT/host/audio.c" "$ROOT/host/atrac.c host/mpeg.c" \
   "$LIFT/source/lifted.o" \
   "$GE/ge_decoder.c" "$GE/ge_ops.c" "$GE/ge_validate.c" "$GE/ge_vtx.c" "$GE/tex_decode.c" "$GE/tex_key.c" \
   "$HASHI/build/components/psp-io/libhashi_psp_io.a" "$HASHI/build/components/psp-cso/libhashi_psp_cso.a" \
-  -L"$EOP_LIBDIR" -l"$EOP_LIBNAME" -Wl,-rpath,"$EOP_LIBDIR" \
-  -lX11 -lpng16 -lasound -lm -lpthread -ldl \
+  -L"$EOP_LIBDIR" -L"$ROOT/tools/ffmpeg-dev/usr/lib/x86_64-linux-gnu" -l"$EOP_LIBNAME" -Wl,-rpath,"$EOP_LIBDIR" \
+  -lX11 -lpng16 -lasound -lavcodec -lavutil -lz -lm -lpthread -ldl \
   -o "$ROOT/build/ratatouille_host"
 echo "built: $ROOT/build/ratatouille_host"

@@ -37,6 +37,7 @@ typedef struct HostGe {
   HostGeList lists[HOST_MAX_LISTS];
   uint64_t frame_seq;
   uint64_t submitted, refused, pictures, unsupported_total;
+  uint64_t lists_run, lists_run_last_vblank;
   // X11
   Display* dpy;
   Window win;
@@ -439,6 +440,52 @@ void ge_set_framebuf(HostMachine* m, uint32_t addr, uint32_t stride, uint32_t ps
   g->pending_fb_addr = addr; g->pending_fb_stride = stride; g->pending_fb_psm = psm; g->pending_fb = 1;
 }
 
+/* Present the guest VRAM framebuffer directly (movie playback path:
+ * the game DMAC-copies decoded frames into VRAM and flips with no GE
+ * draws, so the EOP readback stays black). */
+static int present_vram_raw(HostMachine* m) {
+  HostGe* g = m->ge;
+  uint32_t base = g->fb_addr & 0x3FFFFFFFu;
+  int stride_px = (int)g->fb_stride;
+  if (stride_px < 480) stride_px = 512;
+  int psm = (int)g->fb_psm & 3;
+  const uint8_t* fb = m->fastmem + base;
+  if (!g->rgb || g->rw != 480 || g->rh != 272) {
+    free(g->rgb); g->rw = 480; g->rh = 272; g->rgb = malloc((size_t)480 * 272 * 4);
+    if (!g->rgb) return 0;
+  }
+  for (int y = 0; y < 272; y++) {
+    uint8_t* row = g->rgb + (size_t)y * 480 * 4;
+    if (psm == 3) {
+      memcpy(row, fb + (size_t)y * stride_px * 4, 480 * 4);
+    } else {
+      const uint16_t* srow = (const uint16_t*)(fb + (size_t)y * stride_px * 2);
+      for (int x = 0; x < 480; x++) {
+        uint16_t v = srow[x];
+        uint8_t r, gg, b;
+        if (psm == 2) { r = (uint8_t)((v >> 11) << 3); gg = (uint8_t)(((v >> 5) & 63) << 2); b = (uint8_t)((v & 31) << 3); }
+        else if (psm == 1) { r = (uint8_t)((v >> 10) << 3); gg = (uint8_t)(((v >> 5) & 31) << 3); b = (uint8_t)((v & 31) << 3); }
+        else { r = (uint8_t)((v >> 8) << 4); gg = (uint8_t)(((v >> 4) & 15) << 4); b = (uint8_t)((v & 15) << 4); }
+        row[x * 4] = r; row[x * 4 + 1] = gg; row[x * 4 + 2] = b; row[x * 4 + 3] = 255;
+      }
+    }
+  }
+  g->pictures++;
+  g->hud_frames++;
+  present_frame(m, g->rgb, 480, 272, (int)m->fields);
+  if (m->shot_dir) {
+    for (int k = 0; k < m->shot_n; k++) {
+      if (!m->shot_taken[k] && m->shot_frames[k] == m->fields) {
+        char path[1024]; snprintf(path, sizeof path, "%s/frame_%06llu.png", m->shot_dir, (unsigned long long)m->fields);
+        ge_save_png(path, g->rgb, 480, 272);
+        m->shot_taken[k] = 1;
+        machine_log(m, "[shot] %s (480x272 raw-vram)\n", path);
+      }
+    }
+  }
+  return 1;
+}
+
 void ge_vblank(HostMachine* m) {
   HostGe* g = m->ge;
   if (!g || !g->dec) return;
@@ -450,6 +497,18 @@ void ge_vblank(HostMachine* m) {
   }
   if (g->fb_valid) {
     nge_dec_display(g->dec, g->fb_addr & 0x0FFFFFFFu, g->fb_stride, g->fb_psm, m->fields);
+  }
+  {
+    int drew = g->lists_run != g->lists_run_last_vblank;
+    g->lists_run_last_vblank = g->lists_run;
+    if (g->fb_valid && !drew && m->vram_fb_dirty && present_vram_raw(m)) {
+      m->vram_fb_dirty = 0;
+      size_t b2 = 0;
+      void* f2 = nge_dec_seal(g->dec, 0, m->fields, g->frame_seq++, &b2);
+      free(f2);
+      return;
+    }
+    if (drew) m->vram_fb_dirty = 0;
   }
   size_t bytes = 0;
   void* frame = nge_dec_seal(g->dec, 0, m->fields, g->frame_seq++, &bytes);
@@ -520,6 +579,7 @@ static void ge_dispatch_events(HostMachine* m, HostGeList* L) {
 static void ge_run_list(HostMachine* m, HostGeList* L) {
   HostGe* g = m->ge;
   if (!L->used) return;
+  g->lists_run++;
   L->state = 1; // QUEUED
   L->state = 2; // DRAWING_DONE
   NgeRunResult r = nge_dec_run(g->dec, &L->list);

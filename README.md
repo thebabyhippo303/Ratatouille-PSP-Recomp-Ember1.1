@@ -17,7 +17,7 @@ This repo contains **only our own source and scripts**. It ships no ISO, no decr
 
 - Linux x86_64 with an X11 desktop
 - `clang-20` (or `clang`), `gcc`, `cmake`, `make`, `git`, `7z` (p7zip-full), `python3`
-- Development packages: X11 (`libx11-dev`), libpng (`libpng-dev`), ALSA (`libasound2-dev`), pthread, dl; runtime `libavcodec` (FFmpeg 8 / libavcodec 62) for ATRAC music decoding — the port still runs (silently for streamed music) without it
+- Development packages: X11 (`libx11-dev`), libpng (`libpng-dev`), ALSA (`libasound2-dev`), pthread, dl; FFmpeg headers/libs (`libavcodec-dev`, `libavutil-dev`) for movie + ATRAC3 decoding — `scripts/setup.sh` stages them into `tools/ffmpeg-dev` via `apt-get download` when not installed system-wide. Runtime uses the system `libavcodec.so.62`/`libavutil.so.60`.
 - [Nimbus Lifter Kit 07](https://github.com/thebabyhippo303/Nimbus-Lifter) (`nimbus-lifter-07` checkout; set `NIMBUS_LIFTER`)
 - [Eye of Providence v0.1](https://github.com/thebabyhippo303/eye-of-providence) (set `EOP_DIR`, or let `scripts/build_eop.sh` clone tag `v0.1.0`, bootstrap Dawn/dav1d and build `libsagas_live_graphics.so`; ~25 min first build)
 - About 3 GB free disk for the lifted core
@@ -101,7 +101,7 @@ tools/             gen_hle_table.py (HLE table generator)
   - Timed event-flag / thread-end waits never woke on timeout in the scheduler (missing deadline wakeups) — the game's async file loader deadlocked.
   - The fiber slice loop silently refilled the CPU budget at function-return boundaries, so a spinning thread starved every other thread and froze virtual time — the game appeared hung in a polling loop. Budget expiry now always goes through the scheduler.
 - `sceKernelVolatileMemTryLock(type, *addr, *size)` argument order fixed after a first-boot segfault traced to the size being written into the address slot.
-- The game skips its FMV movies itself when the Mpeg ringbuffer allocation path reports insufficient memory (`Video system ran out of memory, skipping video playing`); `sceMpeg*` is stubbed accordingly. Real PMF movie decode is **not** implemented.
+- Movies: `sceMpeg` is implemented in `host/mpeg.c` (adapted from our OutRun 2006 stem host): guest ring-buffer callback sectors are demuxed (MPEG-PS), H.264 video decoded with libavcodec and colour-converted into the guest buffer, ATRAC3plus audio decoded via `host/atrac.c`. The guest DMAC-copies frames into VRAM and flips with no GE draws; `host/ge.c` presents such VRAM framebuffers directly on those vblanks. Earlier stub sizing (4 MB query) made the game skip its movies; the correct 64 KB value plus real decode plays them.
 - Audio: SAS voices (VAG SFX/loops) are mixed by `host/sas.c` and played via ALSA; streamed BGM is decoded from ATRAC3 by `host/atrac.c` through the system `libavcodec` (dlopen; audio is silent for streams if unavailable). Channel busy/backpressure follows PSP semantics: non-blocking output returns `SCE_ERROR_AUDIO_CHANNEL_BUSY` while a buffer is still playing, and the game's VoiceThread falls back to blocking output to pace itself.
 - Saves: the savedata utility handles AUTOLOAD/AUTOSAVE/LOAD/SAVE/LIST modes against the memory-stick folder (`work/memstick/memstick/SAVEDATA/ULUS10247...`). At boot the game only issues a SIZES query.
 
@@ -110,7 +110,7 @@ tools/             gen_hle_table.py (HLE table generator)
 - Boots through the memory-stick notice, logo/movie-skip, title menu (New Game / Load Game / Multiplayer / Options all render), into 3D gameplay with Remy controllable (D-pad movement verified by scripted input; camera follows).
 - Rendering: full GE display lists submitted through Eye of Providence (tens of thousands of draws in a short session, 0 decoder errors); internal resolution selector 1x–8x/4K, fullscreen, resizable aspect-fit window.
 - Audio: SAS SFX/loop voices audible through ALSA; ATRAC3 menu BGM decoding with healthy levels. Ad-hoc networking services are stubbed (no multiplayer transport in this port).
-- Known gaps: PMF movies are skipped by the game (no Mpeg decode); font glyphs are stubbed (menus use the game's bitmap fonts); a few PSP services remain minimal stubs.
+- Movies verified on screen (Disney/Pixar logo intro, copyright card) with decoded audio. Remaining gaps: font glyphs are stubbed (menus use the game's bitmap fonts); a few PSP services remain minimal stubs.
 
 ## License and provenance
 

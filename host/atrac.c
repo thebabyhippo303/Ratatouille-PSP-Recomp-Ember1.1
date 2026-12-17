@@ -133,8 +133,10 @@ int atrac_decoder_available(void) {
   return atrac_lib_load(NULL);
 }
 
-AtracDecoder* atrac_decoder_create(int channels, int sampleRate, int blockAlign) {
+AtracDecoder* atrac_decoder_create(int kind, int channels, int sampleRate, int blockAlign) {
   if (!atrac_lib_load(NULL)) return NULL;
+  /* FFmpeg's atrac3plus decoder also handles plain ATRAC3 streams and
+   * needs no extradata, unlike the atrac3 decoder; prefer it. */
   const void* codec = g_lib.find_by_name("atrac3plus");
   if (!codec) codec = g_lib.find_by_name("atrac3");
   if (!codec) return NULL;

@@ -9,8 +9,9 @@ struct HostMachine;
 
 typedef struct AtracDecoder AtracDecoder;
 
-/* channels: 1 or 2. sampleRate: from the stream (44100 typical). */
-AtracDecoder* atrac_decoder_create(int channels, int sampleRate, int blockAlign);
+/* kind: PSP codec id (0x1000 = ATRAC3, 0x1001 = ATRAC3plus).
+ * channels: 1 or 2. sampleRate: from the stream (44100 typical). */
+AtracDecoder* atrac_decoder_create(int kind, int channels, int sampleRate, int blockAlign);
 void atrac_decoder_free(AtracDecoder* d);
 void atrac_decoder_flush(AtracDecoder* d);
 void atrac_decoder_set_block_align(AtracDecoder* d, int bytes);

@@ -118,6 +118,7 @@ typedef struct HostMachine {
 
   // display / GE
   struct HostGe *ge;
+  int vram_fb_dirty;      /* guest CPU-wrote VRAM (e.g. movie frames) since last present */
   int headless;
   int no_audio;
   int scale;

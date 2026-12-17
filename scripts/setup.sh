@@ -57,4 +57,27 @@ else
   echo "Eye of Providence tree at $EOP has an unknown layout" >&2; exit 1
 fi
 echo "$EOP" > "$TOOLS/eop.path"
+
+# 4. FFmpeg development headers/libs for the sceMpeg movie decoder
+#    (runtime libs are the system libavcodec/libavutil; only headers and
+#    linker symlinks are staged locally when the -dev packages are absent).
+FFDEV="$TOOLS/ffmpeg-dev"
+if [ ! -f "$FFDEV/usr/include/x86_64-linux-gnu/libavcodec/avcodec.h" ]; then
+  if [ -f /usr/include/x86_64-linux-gnu/libavcodec/avcodec.h ]; then
+    echo "== ffmpeg headers: system"
+  else
+    echo "== fetching FFmpeg dev packages into $FFDEV"
+    mkdir -p "$FFDEV"
+    ( cd "$FFDEV" && apt-get download libavcodec-dev libavutil-dev libswscale-dev libswresample-dev >/dev/null 2>&1 \
+      && for f in *.deb; do dpkg-deb -x "$f" .; done && rm -f *.deb )
+    # dev-package .so symlinks dangle (versioned file lives in the runtime
+    # package); repoint them at the system libraries when present.
+    if [ -d "$FFDEV/usr/lib/x86_64-linux-gnu" ]; then
+      for pair in "libavcodec.so:libavcodec.so.62" "libavutil.so:libavutil.so.60" "libswscale.so:libswscale.so.9" "libswresample.so:libswresample.so.6"; do
+        link="${pair%%:*}"; soname="${pair##*:}"
+        if [ -e "/usr/lib/x86_64-linux-gnu/$soname" ]; then ln -sf "/usr/lib/x86_64-linux-gnu/$soname" "$FFDEV/usr/lib/x86_64-linux-gnu/$link"; fi
+      done
+    fi
+  fi
+fi
 echo "setup ok"
