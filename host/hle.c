@@ -186,7 +186,7 @@ static int async_ready(int fd) { return fd >= 0 && fd < 128 && async_done[fd]; }
 
 
 /* ---------------- savedata utility (memory stick store under m->memstick_root/SAVEDATA) ---------------- */
-typedef struct SavState { int status, polls, updates; uint32_t params, mode; } SavState;
+typedef struct SavState { int status, polls, updates, wait; uint32_t params, mode; } SavState;
 static SavState sav_state;
 static int osk_status, osk_polls, osk_updates; static uint32_t osk_params;
 static void sav_mkdirs(const char* path) {
@@ -1584,7 +1584,7 @@ int hle_call(NimbusPspCtx* c, uint32_t nid) {
   case H_sceUtilitySavedataInitStart: {
     char game[16], save[24], file[16];
     uint32_t p = A0;
-    sav_state.status = 1; sav_state.polls = 0; sav_state.updates = 0; sav_state.params = p;
+    sav_state.status = 1; sav_state.polls = 0; sav_state.updates = 0; sav_state.wait = 0; sav_state.params = p;
     sav_state.mode = rd32(m, p + 0x30);
     gstr(m, p + 0x3C, game, 13); gstr(m, p + 0x4C, save, 20); gstr(m, p + 0x64, file, 13);
     machine_log(m, "[savedata] InitStart mode=%u game='%s' save='%s' file='%s' dataBuf=%08x bufSize=%x dataSize=%x\n",
@@ -1599,7 +1599,23 @@ int hle_call(NimbusPspCtx* c, uint32_t nid) {
   case H_sceUtilitySavedataUpdate: {
     if (sav_state.status == 2) {
       sav_state.updates++;
-      if (sav_state.updates >= 2) { sav_do_operation(m); sav_state.status = 3; }
+      if (sav_state.updates >= 2) {
+        if (sav_state.mode == 4) {
+          /* LISTLOAD: the guest shows its own slot dialog during VISIBLE
+           * and confirms with CROSS; only then resolve + read. Fall back
+           * to auto-resolve after ~20 s so a guest that never confirms
+           * cannot deadlock. */
+          uint32_t btns = input_current(m);
+          sav_state.wait++;
+          if ((btns & 0x4000u) || sav_state.wait > 1200) {
+            sav_do_operation(m);
+            sav_state.status = 3;
+          }
+        } else {
+          sav_do_operation(m);
+          sav_state.status = 3;
+        }
+      }
     }
     RET(0);
   }
