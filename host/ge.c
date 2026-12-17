@@ -59,6 +59,7 @@ typedef struct HostGe {
   int scale;
   void* pad;
   int pad_connected;
+  int focused, paused;
 } HostGe;
 
 /* ---- decoder memory callbacks (28-bit GE addresses) ---- */
@@ -157,7 +158,7 @@ void present_init(HostMachine* m) {
   g->win = XCreateSimpleWindow(g->dpy, RootWindow(g->dpy, scr), 0, 0, (unsigned)g->base_w, (unsigned)g->base_h, 0,
                                BlackPixel(g->dpy, scr), BlackPixel(g->dpy, scr));
   XStoreName(g->dpy, g->win, "Disney-Pixar Ratatouille - Nimbus Recomp (Kit07)");
-  XSelectInput(g->dpy, g->win, KeyPressMask | KeyReleaseMask | ExposureMask | StructureNotifyMask);
+  XSelectInput(g->dpy, g->win, KeyPressMask | KeyReleaseMask | ExposureMask | StructureNotifyMask | FocusChangeMask);
   g->wm_delete = XInternAtom(g->dpy, "WM_DELETE_WINDOW", False);
   XSetWMProtocols(g->dpy, g->win, &g->wm_delete, 1);
   g->gc = XCreateGC(g->dpy, g->win, 0, NULL);
@@ -170,6 +171,7 @@ void present_init(HostMachine* m) {
   XMapWindow(g->dpy, g->win);
   XFlush(g->dpy);
   g->has_win = 1;
+  g->focused = 1;
   if (!m->disable_gamepad) {
     g->pad = or_pad_open();
     if (!g->pad) machine_log(m, "[input] SDL3 unavailable, using keyboard\n");
@@ -300,6 +302,7 @@ void present_pump(HostMachine* m) {
         if (!m->volume) audio_reset_output();
         machine_log(m, "[host] VOLUME %d%%\n", m->volume);
       }
+      else if (ks == XK_p || ks == XK_Pause) { g->paused = !g->paused; machine_log(m, "[host] %s\n", g->paused ? "paused" : "resumed"); }
       else if (ks == XK_F1) { g->hud = !g->hud; machine_log(m, "[host] HUD %s\n", g->hud ? "on" : "off"); }
       else if (ks == XK_F2) { present_cycle_scale(m); }
       else if (ks == XK_F11 || (ks == XK_Return && alt)) { present_toggle_fullscreen(m); }
@@ -311,6 +314,8 @@ void present_pump(HostMachine* m) {
       if (nw > 0 && nh > 0 && (nw != g->win_w || nh != g->win_h)) present_ensure_image(g, nw, nh);
     }
     else if (ev.type == ClientMessage && (Atom)ev.xclient.data.l[0] == g->wm_delete) machine_stop(m, 0);
+    else if (ev.type == FocusIn) g->focused = 1;
+    else if (ev.type == FocusOut) g->focused = 0;
     else if (ev.type == DestroyNotify) machine_stop(m, 0);
   }
   if (g->pad) {
@@ -526,6 +531,18 @@ void ge_vblank(HostMachine* m) {
   if (!g || !g->dec) return;
   uint64_t t0 = g_now_ms();
   present_pump(m);
+  if (g->has_win && (g->paused || (!g->focused && m->pause_unfocused && m->fields > m->route_end))) {
+    machine_log(m, "[host] paused field=%llu\n", (unsigned long long)m->fields);
+    audio_reset_output();
+    while (!m->stop && (g->paused || (!g->focused && m->pause_unfocused && m->fields > m->route_end))) {
+      if (g->rgb) present_frame(m, g->rgb, g->rw, g->rh, (int)m->fields);
+      struct timespec pause_delay = {0, 16000000};
+      nanosleep(&pause_delay, NULL);
+      present_pump(m);
+    }
+    m->pace_deadline_ns = 0;
+    machine_log(m, "[host] resumed field=%llu\n", (unsigned long long)m->fields);
+  }
   if (g->pending_fb) {
     g->fb_addr = g->pending_fb_addr; g->fb_stride = g->pending_fb_stride; g->fb_psm = g->pending_fb_psm;
     g->fb_valid = 1; g->pending_fb = 0;

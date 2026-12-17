@@ -125,7 +125,8 @@ typedef struct HostMachine {
   int volume, muted;      /* host audio volume 0..100 + mute (stem audio.c) */
   uint64_t fast_until;    /* fields before which pacing/audio are skipped */
   uint64_t pace_deadline_ns;
-  int pace_headless;    /* fields before which audio capture is skipped */
+  int pace_headless;
+  int pause_unfocused;    /* pause when window loses focus (default on) */    /* fields before which audio capture is skipped */
   int scale;
   int win_w, win_h;         // requested window size (default 960x544)
   int start_fullscreen;     // open fullscreen at start
