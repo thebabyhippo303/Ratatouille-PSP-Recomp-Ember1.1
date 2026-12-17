@@ -14,7 +14,7 @@ WORK = ROOT / "work"
 SETTINGS_PATH = WORK / "launcher-settings.json"
 REPO_URL = "https://github.com/thebabyhippo303/Ratatouille-PSP-Recomp-Ember1.1"
 
-DEFAULTS = {"iso": "", "scale": 1, "window": "960x544", "fullscreen": False, "hud": True}
+DEFAULTS = {"iso": "", "scale": 1, "window": "960x544", "fullscreen": False, "hud": True, "sound": True, "gamepad": True, "volume": 100}
 WINDOW_SIZES = ["960x544", "1280x720", "1440x816", "1728x972"]
 SCALES = [(1, "480x272"), (2, "960x544"), (3, "1440x816"), (4, "1920x1088"), (6, "2880x1632"), (8, "3840x2176 4K")]
 
@@ -289,6 +289,11 @@ class Launcher(Gtk.Window):
         self.run_label.set_halign(Gtk.Align.START); self.run_label.get_style_context().add_class("dim")
         inner.pack_start(self.run_label, False, False, 0)
 
+        self.cover = Gtk.Image()
+        self.cover.set_halign(Gtk.Align.CENTER)
+        self._cover_for = None
+        inner.pack_start(self.cover, False, False, 4)
+
         sep = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
         inner.pack_start(sep, False, False, 4)
 
@@ -357,18 +362,32 @@ class Launcher(Gtk.Window):
 
         # switches
         for key, label, sublabel in (("fullscreen", "Fullscreen at launch", "F11 toggles it in game too"),
-                                     ("hud", "Performance HUD", "FPS, frame/emu time, resolution  (F1 in game)")):
+                                     ("hud", "Performance HUD", "FPS, frame/emu time, resolution  (F1 in game)"),
+                                     ("sound", "Sound", "ALSA output  (M in game toggles mute)"),
+                                     ("gamepad", "Gamepad", "SDL3 controller when present")):
             row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10); row.get_style_context().add_class("settings-row")
             col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2); col.set_hexpand(True)
             lbl = Gtk.Label(label=label); lbl.set_halign(Gtk.Align.START); lbl.get_style_context().add_class("status-val")
             sl = Gtk.Label(label=sublabel); sl.set_halign(Gtk.Align.START); sl.get_style_context().add_class("dim")
             col.pack_start(lbl, False, False, 0); col.pack_start(sl, False, False, 0)
             sw = Gtk.Switch(); sw.set_valign(Gtk.Align.CENTER)
-            sw.set_active(bool(self.settings.get(key, key == "hud")))
+            sw.set_active(bool(self.settings.get(key, key in ("hud", "sound", "gamepad"))))
             sw.connect("state-set", self.on_switch, key)
             setattr(self, f"{key}_switch", sw)
             row.pack_start(col, True, True, 0); row.pack_end(sw, False, False, 0)
             inner.pack_start(row, False, False, 0)
+
+        vrow = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10); vrow.get_style_context().add_class("settings-row")
+        vcol = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2); vcol.set_hexpand(True)
+        vlbl = Gtk.Label(label="Volume"); vlbl.set_halign(Gtk.Align.START); vlbl.get_style_context().add_class("status-val")
+        vsub = Gtk.Label(label="Starting gain  ( [ ] in game)"); vsub.set_halign(Gtk.Align.START); vsub.get_style_context().add_class("dim")
+        vcol.pack_start(vlbl, False, False, 0); vcol.pack_start(vsub, False, False, 0)
+        self.gain = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 5)
+        self.gain.set_size_request(180, -1)
+        self.gain.set_value(int(self.settings.get("volume", 100)))
+        self.gain.connect("value-changed", self.on_volume)
+        vrow.pack_start(vcol, True, True, 0); vrow.pack_start(self.gain, False, False, 0)
+        inner.pack_start(vrow, False, False, 0)
 
         sep = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
         inner.pack_start(sep, False, False, 4)
@@ -412,6 +431,38 @@ class Launcher(Gtk.Window):
         save_settings(self.settings)
         return False
 
+    def on_volume(self, scale):
+        self.settings["volume"] = int(round(scale.get_value()))
+        save_settings(self.settings)
+
+    def _refresh_cover(self, iso):
+        try:
+            key = str(iso) if iso else ""
+            if key == self._cover_for:
+                return
+            self._cover_for = key
+            if not iso:
+                self.cover.clear(); return
+            cache = WORK / "cover-cache"
+            cache.mkdir(parents=True, exist_ok=True)
+            import hashlib as _hl
+            png = cache / ("icon-" + _hl.sha256(key.encode()).hexdigest()[:12] + ".png")
+            if not png.is_file():
+                tmpdir = cache / "tmp7z"
+                tmpdir.mkdir(exist_ok=True)
+                r = subprocess.run(["7z", "x", "-y", "-o" + str(tmpdir), str(iso),
+                                    "PSP_GAME/ICON0.PNG"], capture_output=True, timeout=60)
+                src = tmpdir / "PSP_GAME" / "ICON0.PNG"
+                if r.returncode == 0 and src.is_file():
+                    png.write_bytes(src.read_bytes())
+            if png.is_file():
+                pix = GdkPixbuf.Pixbuf.new_from_file_at_size(str(png), 320, 182)
+                self.cover.set_from_pixbuf(pix)
+            else:
+                self.cover.clear()
+        except Exception:
+            pass
+
     def refresh_status(self):
         st = setup_status(self.settings)
         self.status = st
@@ -424,6 +475,7 @@ class Launcher(Gtk.Window):
         setv("Core", "Ready" if st["core"] else "Missing — Build core", "ok" if st["core"] else "bad")
         iso = st["iso"]
         setv("ISO", iso.name if iso else "Not selected", "ok" if iso else "bad")
+        self._refresh_cover(iso)
         setv("Install data", "Ready" if st["install"] else "Missing — Build core", "ok" if st["install"] else "bad")
         setv("Renderer", "Eye of Providence" if st["renderer"] else "Missing", "ok" if st["renderer"] else "bad")
         if not self.proc:
@@ -564,6 +616,9 @@ class Launcher(Gtk.Window):
                 "--window", self.settings.get("window", "960x544")]
         if self.settings.get("fullscreen"): args.append("--fullscreen")
         if not self.settings.get("hud", True): args.append("--no-hud")
+        if not self.settings.get("sound", True): args.append("--no-audio")
+        if not self.settings.get("gamepad", True): args.append("--no-gamepad")
+        args += ["--volume", str(int(self.settings.get("volume", 100)))]
         WORK.mkdir(parents=True, exist_ok=True)
         out = open(WORK / "host-stdout.log", "wb")
         try:
