@@ -162,8 +162,8 @@ progression past 17,000 fields with zero decoder errors).
 
 ## Current status
 
-- Boots through the memory-stick notice, logo/movie-skip, title menu (New Game / Load Game / Multiplayer / Options all render), into 3D gameplay with Remy controllable (D-pad movement verified by scripted input; camera follows).
-- Rendering: full GE display lists submitted through Eye of Providence (tens of thousands of draws in a short session, 0 decoder errors); internal resolution selector 1x–8x/4K, fullscreen, resizable aspect-fit window.
+- Boots through the memory-stick notice, logo and intro movies, title menu (New Game / Load Game / Multiplayer / Options all render), into 3D gameplay with Remy controllable (D-pad and analog stick verified by scripted input, keyboard verified live, SDL3 gamepad supported; camera follows).
+- Rendering: full GE display lists submitted through Eye of Providence (438,750 draws over a 17,000-field session, 0 decoder errors); internal resolution selector 1x–8x/4K, fullscreen, resizable aspect-fit window, pause on P/focus loss.
 - Audio: SAS SFX/loop voices audible through ALSA; ATRAC3 menu BGM and movie audio decoding with healthy levels. Ad-hoc networking services are stubbed (no multiplayer transport in this port).
 - Movies verified on screen (Disney/Pixar logo intro, copyright card) with decoded audio. One FFmpeg 8.0 limitation: ATRAC3plus streams using GHA amplitude mode 0 decode silently (upstream decoder gap). Remaining gaps: font glyphs are stubbed (menus use the game's bitmap fonts); a few PSP services remain minimal stubs.
 
