@@ -48,7 +48,8 @@ echo "== Eye of Providence: $EOP (lib $EOP_LIB)"
 [ -f "$LIFT/source/lifted.o" ] || { echo "missing $LIFT/source/lifted.o; run scripts/make_core.sh first" >&2; exit 1; }
 [ -f "$HASHI/build/components/psp-io/libhashi_psp_io.a" ] || { echo "missing hashi-lib build; run scripts/setup.sh" >&2; exit 1; }
 
-mkdir -p "$ROOT/build"
+mkdir -p "$ROOT/build" "$ROOT/work/build-tmp"
+export TMPDIR="${TMPDIR:-$ROOT/work/build-tmp}"
 echo "== building host"
 INPUT_DIR="$EOP/renderer/base/native/sagas"
 [ -f "$INPUT_DIR/psp_input.hpp" ] || INPUT_DIR="$EOP/source/renderer/base/native/sagas"

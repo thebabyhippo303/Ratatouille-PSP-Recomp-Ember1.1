@@ -401,6 +401,24 @@ static void draw_hud(HostMachine* m) {
   hud_text(buf, bw, bh, tx, ty, scale, 0x86efac, 255, l1);
   hud_text(buf, bw, bh, tx, ty + line_h, scale, 0xf1f5f9, 245, l2);
   hud_text(buf, bw, bh, tx, ty + line_h * 2, scale, 0x94a3b8, 235, l3);
+  if (g->paused) {
+    const char* msg = "PAUSED - P TO RESUME";
+    int tw = (int)strlen(msg) * 6 * scale;
+    int mbw = tw + pad * 2, mbh = line_h + pad;
+    int mbx = (bw - mbw) / 2, mby = (bh - mbh) / 2;
+    if (mbx < 0) mbx = 0;
+    hud_round_rect(buf, bw, bh, mbx, mby, mbw, mbh, 5 * scale, 0xff8a3d, 200);
+    hud_round_rect(buf, bw, bh, mbx + 1, mby + 1, mbw - 2, mbh - 2, 5 * scale - 1, 0x0b0e14, 230);
+    hud_text(buf, bw, bh, mbx + pad, mby + pad, scale, 0xf1f5f9, 255, msg);
+  } else if (m->muted) {
+    const char* msg = "MUTED";
+    int tw = (int)strlen(msg) * 6 * scale;
+    int mbx = bw - tw - pad * 2 - 4 * scale, mby = 4 * scale;
+    if (mbx < 0) mbx = 0;
+    hud_round_rect(buf, bw, bh, mbx, mby, tw + pad * 2, line_h, 5 * scale, 0xff8a3d, 160);
+    hud_round_rect(buf, bw, bh, mbx + 1, mby + 1, tw + pad * 2 - 2, line_h - 2, 5 * scale - 1, 0x0b0e14, 210);
+    hud_text(buf, bw, bh, mbx + pad, mby + (line_h - 9 * scale) / 2, scale, 0xf1f5f9, 255, msg);
+  }
 }
 
 void present_frame(HostMachine* m, const uint8_t* rgba, int w, int h, int field) {
