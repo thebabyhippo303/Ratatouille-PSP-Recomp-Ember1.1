@@ -9,7 +9,7 @@ Adapted from our previous UNI (ULUS10582) and Ben 10 bring-up hosts (same author
 - `host/host.h` — host structures and ABI declarations.
 - `host/main.c` — CLI, ELF/program loading, boot thread setup, teardown.
 - `host/machine.c` — guest fast memory, cooperative fiber threads with PSP-priority scheduling, virtual time/vblank pacing, synchronization wake logic (including timed event-flag/thread-end wakeups), watchdog, lifted-core hook functions.
-- `host/hle.c` — HLE implementations of the imported PSP user-mode services: ThreadMan threads/semaphores/event flags/mailboxes/callbacks/lightweight and full mutexes, SysMem allocation, module/stdio/IO (incl. directory ops)/savedata/OSK utility, audio channel pacing, an ATRAC3plus RIFF/stream parser with silent PCM decode, GE/display/controller/UMD services, sceMpeg stubs, misc stubs.
+- `host/hle.c` — HLE implementations of the imported PSP user-mode services: ThreadMan threads/semaphores/event flags/mailboxes/callbacks/lightweight and full mutexes, SysMem allocation, module/stdio/IO (incl. directory ops)/savedata/OSK utility, audio channel pacing + capture, an ATRAC3plus RIFF/stream parser with real decode (host/atrac.c), GE/display/controller/UMD services, misc stubs.
 - `host/mpeg.c` / `host/mpeg.h` — sceMpeg movie playback (ring-buffer demux, H.264 decode via libavcodec, colour conversion, ATRAC3plus movie audio), adapted from our OutRun 2006 (ULUS10064) stem host and integrated with this host's HLE.
 - `host/input.c`, `host/gamepad.cpp` / `host/gamepad.h` — field-based input engine (keyboard + optional SDL3 gamepad via dlopen + scripted routes + input recording), adapted from the OutRun/HXH stem hosts; gamepad mapping uses Eye of Providence's PSP input engine header.
 - `host/eop/tex_decode.c` — vendored copy of the stem's PSP DXT block-layout fix (index bytes first, then 5:6:5 endpoints), replacing the public EOP copy at build time.
@@ -20,7 +20,8 @@ Adapted from our previous UNI (ULUS10582) and Ben 10 bring-up hosts (same author
 - `host/hud_font.h` — 5x7 bitmap font generated for the HUD.
 - `tools/gen_hle_table.py` — HLE table generator described above.
 - `launcher/launcher.py` — GTK3 graphical launcher (PIL-rendered banner, settings, PLAY, Build core, Controls/About dialogs), adapted from the UNI launcher.
-- `scripts/*.sh` — dependency setup, BOOT.BIN extraction, lifting, host build and launch scripts.
+- `scripts/*.sh` — dependency setup, BOOT.BIN extraction, lifting, host build and launch scripts; `scripts/desktop.py` — desktop-shortcut creator (HXH stem pattern, adapted).
+- `tests/replay.py` — headless boot/gameplay/save-reload smoke test with counter assertions.
 
 ## External components (not bundled here)
 
