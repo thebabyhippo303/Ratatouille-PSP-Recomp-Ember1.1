@@ -1,5 +1,8 @@
 # Ratatouille-PSP-Recomp-Ember1.1
 
+
+If you stumbled upon this you are viewing a live experiment! Hopefully your favorite games will be finished by us or others (feel free to fork!) Windows and Android come soon. Visit us @ nimbusrecomp.org
+
 A Linux native static-recompilation port of **Disney-Pixar Ratatouille** (PSP, ULUS10247), built during a timed Nimbus bring-up task (Ember 1.1, 2026-12-17) with:
 
 - **Nimbus Lifter Kit 07** — translates the game's PSP Allegrex executable to C
